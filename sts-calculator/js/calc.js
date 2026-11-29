@@ -2,9 +2,23 @@
   'use strict';
 
   var MATERIALS = {
-    STS304: { id: 'STS304', label: 'STS304', defaultDensity: 7.93 },
-    STS303: { id: 'STS303', label: 'STS303', defaultDensity: 7.93 }
+    SUS304: { id: 'SUS304', label: 'SUS304', defaultDensity: 7.93 },
+    SUS201: { id: 'SUS201', label: 'SUS201', defaultDensity: 7.80 },
+    STL: { id: 'STL', label: 'STL', defaultDensity: 7.85 }
   };
+
+  var MATERIAL_ORDER = ['SUS304', 'SUS201', 'STL'];
+
+  var PLATE_SIZE_PRESETS = [
+    { id: '3x6', label: '3×6', width: 914, length: 1829 },
+    { id: '4x8', label: '4×8', width: 1219, length: 2438 },
+    { id: '4x10', label: '4×10', width: 1219, length: 3048 },
+    { id: '5x10', label: '5×10', width: 1524, length: 3048 },
+    { id: '1000x2000', label: '메다', width: 1000, length: 2000 },
+    { id: '1250x2500', label: '1250×2500', width: 1250, length: 2500 }
+  ];
+
+  var PLATE_THICKNESS_PRESETS = [1.0, 1.2, 1.5, 2.0, 3.0, 4.0, 5.0, 6.0];
 
   var ITEMS = {
     plate: {
@@ -228,6 +242,9 @@
 
   var api = {
     MATERIALS: MATERIALS,
+    MATERIAL_ORDER: MATERIAL_ORDER,
+    PLATE_SIZE_PRESETS: PLATE_SIZE_PRESETS,
+    PLATE_THICKNESS_PRESETS: PLATE_THICKNESS_PRESETS,
     ITEMS: ITEMS,
     ITEM_ORDER: ITEM_ORDER,
     ceilTo10: ceilTo10,

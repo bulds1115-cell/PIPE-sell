@@ -2,22 +2,24 @@
   'use strict';
 
   var STORAGE_KEY = 'sts_calculator_settings_v1';
+  var MATERIAL_KEYS = ['SUS304', 'SUS201', 'STL'];
 
   function createDefaultSettings() {
     return {
-      version: 1,
+      version: 2,
       updatedAt: null,
       materials: {
-        STS304: { basePrice: 5500, density: 7.93 },
-        STS303: { basePrice: 6000, density: 7.93 }
+        SUS304: { basePrice: 5500, density: 7.93 },
+        SUS201: { basePrice: 3800, density: 7.80 },
+        STL: { basePrice: 2000, density: 7.85 }
       },
       itemPrices: {
-        plate: { STS304: null, STS303: null },
-        round: { STS304: null, STS303: null },
-        square: { STS304: null, STS303: null },
-        flat: { STS304: null, STS303: null },
-        pipe: { STS304: null, STS303: null },
-        angle: { STS304: null, STS303: null }
+        plate: { SUS304: null, SUS201: null, STL: null },
+        round: { SUS304: null, SUS201: null, STL: null },
+        square: { SUS304: null, SUS201: null, STL: null },
+        flat: { SUS304: null, SUS201: null, STL: null },
+        pipe: { SUS304: null, SUS201: null, STL: null },
+        angle: { SUS304: null, SUS201: null, STL: null }
       },
       cuttingRules: {
         plate: { baseFee: 2000, thresholdMm: 10, perMmFee: 300 },
@@ -57,8 +59,11 @@
     var next = createDefaultSettings();
     next.updatedAt = typeof raw.updatedAt === 'string' ? raw.updatedAt : null;
 
-    ['STS304', 'STS303'].forEach(function (mat) {
+    MATERIAL_KEYS.forEach(function (mat) {
       var srcMat = raw.materials && raw.materials[mat];
+      if (!srcMat && mat === 'SUS304' && raw.materials && raw.materials.STS304) {
+        srcMat = raw.materials.STS304;
+      }
       if (srcMat && typeof srcMat === 'object') {
         next.materials[mat].basePrice = sanitizeNonNegative(
           srcMat.basePrice,
@@ -74,8 +79,13 @@
     Object.keys(defaults.itemPrices).forEach(function (itemKey) {
       var srcItem = raw.itemPrices && raw.itemPrices[itemKey];
       if (srcItem && typeof srcItem === 'object') {
-        next.itemPrices[itemKey].STS304 = sanitizeNullablePrice(srcItem.STS304);
-        next.itemPrices[itemKey].STS303 = sanitizeNullablePrice(srcItem.STS303);
+        MATERIAL_KEYS.forEach(function (mat) {
+          var val = srcItem[mat];
+          if (val === undefined && mat === 'SUS304' && srcItem.STS304 !== undefined) {
+            val = srcItem.STS304;
+          }
+          next.itemPrices[itemKey][mat] = sanitizeNullablePrice(val);
+        });
       }
     });
 

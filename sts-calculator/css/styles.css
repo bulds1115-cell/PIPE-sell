@@ -28,6 +28,10 @@ body {
   line-height: 1.45;
 }
 
+[hidden] {
+  display: none !important;
+}
+
 .sr-only {
   position: absolute;
   width: 1px;
@@ -212,10 +216,129 @@ body {
 }
 
 /* Segmented & Item Buttons */
+.material-compact-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.material-toggle-btn {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  align-self: flex-start;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text);
+  border-radius: var(--radius);
+  padding: 6px 12px;
+  font-size: 13px;
+  min-height: 36px;
+  cursor: pointer;
+}
+
+.material-toggle-btn strong {
+  color: var(--primary);
+}
+
+.material-dropdown {
+  grid-template-columns: repeat(3, 1fr);
+}
+
 .segmented {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(3, 1fr);
   gap: 8px;
+}
+
+/* Plate Presets & Thickness Chips */
+.plate-preset-area {
+  margin-bottom: 10px;
+}
+
+.btn-preset-toggle {
+  width: 100%;
+  justify-content: space-between;
+  min-height: 40px;
+  padding: 6px 12px;
+  font-size: 13px;
+}
+
+.plate-preset-grid {
+  margin-top: 8px;
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+}
+
+.preset-btn {
+  appearance: none;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  border-radius: var(--radius);
+  padding: 8px 10px;
+  min-height: 44px;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+}
+
+.preset-name {
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.preset-size {
+  font-size: 11px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.preset-btn.is-active {
+  border-color: var(--primary);
+  background: var(--primary-bg);
+  color: var(--primary);
+}
+
+.preset-btn.is-active .preset-size {
+  color: var(--primary);
+}
+
+.dim-field-full {
+  grid-column: 1 / -1;
+}
+
+.chip-row {
+  margin-top: 8px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.chip-btn {
+  appearance: none;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text);
+  border-radius: 6px;
+  padding: 6px 10px;
+  min-height: 36px;
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.chip-btn.is-active {
+  border-color: var(--primary);
+  background: var(--primary-bg);
+  color: var(--primary);
 }
 
 .item-grid {
@@ -542,5 +665,9 @@ body {
 
   .card-full {
     grid-column: 1 / -1;
+  }
+
+  .plate-preset-grid {
+    grid-template-columns: repeat(3, 1fr);
   }
 }

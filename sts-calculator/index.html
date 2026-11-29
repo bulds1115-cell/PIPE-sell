@@ -3,7 +3,14 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#1f5eff" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="STS 계산기" />
   <title>스테인리스 원자재 중량·단가 계산기</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png" />
+  <link rel="apple-touch-icon" sizes="192x192" href="icons/icon-192.png" />
   <link rel="stylesheet" href="css/styles.css" />
 </head>
 <body>
@@ -26,11 +33,15 @@
         <div class="calc-layout">
           <!-- 입력 영역 -->
           <div class="card input-card">
-            <div class="form-group">
-              <span class="field-label">재질</span>
-              <div class="segmented" role="radiogroup" aria-label="재질 선택" id="material-group">
-                <button type="button" class="seg-btn is-active" data-material="STS304">STS304</button>
-                <button type="button" class="seg-btn" data-material="STS303">STS303</button>
+            <div class="form-group material-compact-group">
+              <button type="button" class="material-toggle-btn" id="btn-material-toggle" aria-expanded="false">
+                <span>재질: <strong id="selected-material-label">SUS304</strong></span>
+                <span class="caret" aria-hidden="true">▾</span>
+              </button>
+              <div class="segmented material-dropdown" role="radiogroup" aria-label="재질 선택" id="material-group" hidden>
+                <button type="button" class="seg-btn is-active" data-material="SUS304">SUS304</button>
+                <button type="button" class="seg-btn" data-material="SUS201">SUS201</button>
+                <button type="button" class="seg-btn" data-material="STL">STL</button>
               </div>
             </div>
 
@@ -50,6 +61,12 @@
               <div class="label-row">
                 <span class="field-label">치수 (mm)</span>
                 <span class="formula-hint" id="formula-hint"></span>
+              </div>
+              <div id="plate-preset-area" class="plate-preset-area">
+                <button type="button" class="btn-secondary btn-preset-toggle" id="btn-plate-preset-toggle" aria-expanded="false">
+                  규격 빠른 선택 ▾
+                </button>
+                <div id="plate-preset-grid" class="plate-preset-grid" hidden></div>
               </div>
               <div class="dim-grid" id="dim-inputs"></div>
             </div>
@@ -161,18 +178,7 @@
                     <th>비중 (g/cm³)</th>
                   </tr>
                 </thead>
-                <tbody>
-                  <tr>
-                    <td><strong>STS304</strong></td>
-                    <td><input type="number" id="set-base-304" class="text-input" min="0" step="10" inputmode="numeric" /></td>
-                    <td><input type="number" id="set-density-304" class="text-input" min="0.1" step="0.01" inputmode="decimal" /></td>
-                  </tr>
-                  <tr>
-                    <td><strong>STS303</strong></td>
-                    <td><input type="number" id="set-base-303" class="text-input" min="0" step="10" inputmode="numeric" /></td>
-                    <td><input type="number" id="set-density-303" class="text-input" min="0.1" step="0.01" inputmode="decimal" /></td>
-                  </tr>
-                </tbody>
+                <tbody id="material-settings-tbody"></tbody>
               </table>
             </div>
           </div>
@@ -186,8 +192,9 @@
                 <thead>
                   <tr>
                     <th>품목</th>
-                    <th>STS304 (원/kg)</th>
-                    <th>STS303 (원/kg)</th>
+                    <th>SUS304 (원/kg)</th>
+                    <th>SUS201 (원/kg)</th>
+                    <th>STL (원/kg)</th>
                   </tr>
                 </thead>
                 <tbody id="item-price-tbody"></tbody>

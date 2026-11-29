@@ -6,7 +6,7 @@
 
   var state = {
     activeTab: 'calculator',
-    material: 'STS304',
+    material: 'SUS304',
     itemType: 'plate',
     dims: {},
     quantity: 1,
@@ -22,9 +22,15 @@
     els.navButtons = document.querySelectorAll('.nav-btn');
     els.tabPanels = document.querySelectorAll('.tab-panel');
 
+    els.btnMaterialToggle = document.getElementById('btn-material-toggle');
+    els.selectedMaterialLabel = document.getElementById('selected-material-label');
+    els.materialGroup = document.getElementById('material-group');
     els.materialButtons = document.querySelectorAll('#material-group .seg-btn');
     els.itemButtons = document.querySelectorAll('#item-group .item-btn');
     els.formulaHint = document.getElementById('formula-hint');
+    els.platePresetArea = document.getElementById('plate-preset-area');
+    els.btnPlatePresetToggle = document.getElementById('btn-plate-preset-toggle');
+    els.platePresetGrid = document.getElementById('plate-preset-grid');
     els.dimInputs = document.getElementById('dim-inputs');
     els.inputQty = document.getElementById('input-qty');
     els.inputUnitPrice = document.getElementById('input-unit-price');
@@ -46,10 +52,7 @@
 
     els.settingsUpdatedAt = document.getElementById('settings-updated-at');
     els.settingsForm = document.getElementById('settings-form');
-    els.setBase304 = document.getElementById('set-base-304');
-    els.setDensity304 = document.getElementById('set-density-304');
-    els.setBase303 = document.getElementById('set-base-303');
-    els.setDensity303 = document.getElementById('set-density-303');
+    els.materialSettingsTbody = document.getElementById('material-settings-tbody');
     els.itemPriceTbody = document.getElementById('item-price-tbody');
     els.cuttingTableTbody = document.getElementById('cutting-table-tbody');
     els.btnResetDefaults = document.getElementById('btn-reset-defaults');
@@ -97,6 +100,78 @@
     });
   }
 
+  function setMaterialDropdownOpen(isOpen) {
+    els.materialGroup.hidden = !isOpen;
+    els.btnMaterialToggle.setAttribute('aria-expanded', String(isOpen));
+  }
+
+  function setPlatePresetOpen(isOpen) {
+    els.platePresetGrid.hidden = !isOpen;
+    els.btnPlatePresetToggle.setAttribute('aria-expanded', String(isOpen));
+  }
+
+  function renderPlatePresets() {
+    var isPlate = state.itemType === 'plate';
+    els.platePresetArea.hidden = !isPlate;
+    if (!isPlate) {
+      setPlatePresetOpen(false);
+      return;
+    }
+
+    els.platePresetGrid.innerHTML = '';
+    Calc.PLATE_SIZE_PRESETS.forEach(function (preset) {
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'preset-btn';
+      btn.dataset.presetId = preset.id;
+      btn.innerHTML =
+        '<span class="preset-name">' + preset.label + '</span>' +
+        '<span class="preset-size">' + preset.width + ' × ' + preset.length + '</span>';
+
+      btn.addEventListener('click', function () {
+        state.dims.width = String(preset.width);
+        state.dims.length = String(preset.length);
+        var widthInput = document.getElementById('dim-width');
+        var lengthInput = document.getElementById('dim-length');
+        if (widthInput) {
+          widthInput.value = state.dims.width;
+        }
+        if (lengthInput) {
+          lengthInput.value = state.dims.length;
+        }
+        setPlatePresetOpen(false);
+        syncPlateQuickHighlights();
+        updateCalculation();
+      });
+
+      els.platePresetGrid.appendChild(btn);
+    });
+
+    syncPlateQuickHighlights();
+  }
+
+  function syncPlateQuickHighlights() {
+    if (state.itemType !== 'plate') {
+      return;
+    }
+    var curW = Number(state.dims.width);
+    var curL = Number(state.dims.length);
+    var curT = Number(state.dims.thickness);
+
+    els.platePresetGrid.querySelectorAll('.preset-btn').forEach(function (btn) {
+      var preset = Calc.PLATE_SIZE_PRESETS.find(function (p) {
+        return p.id === btn.dataset.presetId;
+      });
+      var matched = Boolean(preset && curW === preset.width && curL === preset.length);
+      btn.classList.toggle('is-active', matched);
+    });
+
+    els.dimInputs.querySelectorAll('.chip-btn').forEach(function (btn) {
+      var val = Number(btn.dataset.thickness);
+      btn.classList.toggle('is-active', curT > 0 && curT === val);
+    });
+  }
+
   function renderDimensionInputs() {
     var itemDef = Calc.ITEMS[state.itemType];
     els.formulaHint.textContent = itemDef.formulaText;
@@ -105,6 +180,9 @@
     itemDef.fields.forEach(function (field) {
       var wrap = document.createElement('div');
       wrap.className = 'dim-field';
+      if (state.itemType === 'plate' && field.key === 'thickness') {
+        wrap.classList.add('dim-field-full');
+      }
 
       var label = document.createElement('label');
       label.className = 'sub-label';
@@ -124,13 +202,40 @@
 
       input.addEventListener('input', function (e) {
         state.dims[field.key] = e.target.value;
+        syncPlateQuickHighlights();
         updateCalculation();
       });
 
       wrap.appendChild(label);
       wrap.appendChild(input);
+
+      if (state.itemType === 'plate' && field.key === 'thickness') {
+        var chipRow = document.createElement('div');
+        chipRow.className = 'chip-row';
+        chipRow.setAttribute('aria-label', '두께 빠른 선택');
+
+        Calc.PLATE_THICKNESS_PRESETS.forEach(function (thk) {
+          var chip = document.createElement('button');
+          chip.type = 'button';
+          chip.className = 'chip-btn';
+          chip.dataset.thickness = String(thk);
+          chip.textContent = thk.toFixed(1);
+          chip.addEventListener('click', function () {
+            state.dims.thickness = String(thk);
+            input.value = state.dims.thickness;
+            syncPlateQuickHighlights();
+            updateCalculation();
+          });
+          chipRow.appendChild(chip);
+        });
+
+        wrap.appendChild(chipRow);
+      }
+
       els.dimInputs.appendChild(wrap);
     });
+
+    renderPlatePresets();
   }
 
   function syncUnitPriceInput() {
@@ -211,10 +316,16 @@
     var s = state.settings;
     els.settingsUpdatedAt.textContent = formatDateTime(s.updatedAt);
 
-    els.setBase304.value = s.materials.STS304.basePrice;
-    els.setDensity304.value = s.materials.STS304.density;
-    els.setBase303.value = s.materials.STS303.basePrice;
-    els.setDensity303.value = s.materials.STS303.density;
+    els.materialSettingsTbody.innerHTML = '';
+    Calc.MATERIAL_ORDER.forEach(function (matKey) {
+      var mat = s.materials[matKey];
+      var tr = document.createElement('tr');
+      tr.innerHTML =
+        '<td><strong>' + matKey + '</strong></td>' +
+        '<td><input type="number" class="text-input" data-mat-setting="' + matKey + '" data-mat-field="basePrice" min="0" step="10" inputmode="numeric" value="' + mat.basePrice + '" /></td>' +
+        '<td><input type="number" class="text-input" data-mat-setting="' + matKey + '" data-mat-field="density" min="0.1" step="0.01" inputmode="decimal" value="' + mat.density + '" /></td>';
+      els.materialSettingsTbody.appendChild(tr);
+    });
 
     els.itemPriceTbody.innerHTML = '';
     Calc.ITEM_ORDER.forEach(function (itemKey) {
@@ -222,11 +333,16 @@
       var prices = s.itemPrices[itemKey] || {};
       var tr = document.createElement('tr');
 
-      tr.innerHTML =
-        '<td>' + itemDef.label + '</td>' +
-        '<td><input type="number" class="text-input" data-item-price="' + itemKey + '" data-mat="STS304" min="0" step="10" inputmode="numeric" placeholder="기본단가" value="' + (prices.STS304 !== null && prices.STS304 !== undefined ? prices.STS304 : '') + '" /></td>' +
-        '<td><input type="number" class="text-input" data-item-price="' + itemKey + '" data-mat="STS303" min="0" step="10" inputmode="numeric" placeholder="기본단가" value="' + (prices.STS303 !== null && prices.STS303 !== undefined ? prices.STS303 : '') + '" /></td>';
+      var cells = '<td>' + itemDef.label + '</td>';
+      Calc.MATERIAL_ORDER.forEach(function (matKey) {
+        var val = prices[matKey];
+        cells +=
+          '<td><input type="number" class="text-input" data-item-price="' + itemKey + '" data-mat="' + matKey + '" min="0" step="10" inputmode="numeric" placeholder="기본단가" value="' +
+          (val !== null && val !== undefined ? val : '') +
+          '" /></td>';
+      });
 
+      tr.innerHTML = cells;
       els.itemPriceTbody.appendChild(tr);
     });
 
@@ -260,10 +376,12 @@
     e.preventDefault();
 
     var next = Storage.createDefaultSettings();
-    next.materials.STS304.basePrice = Number(els.setBase304.value);
-    next.materials.STS304.density = Number(els.setDensity304.value);
-    next.materials.STS303.basePrice = Number(els.setBase303.value);
-    next.materials.STS303.density = Number(els.setDensity303.value);
+
+    els.materialSettingsTbody.querySelectorAll('input[data-mat-setting]').forEach(function (input) {
+      var matKey = input.dataset.matSetting;
+      var field = input.dataset.matField;
+      next.materials[matKey][field] = Number(input.value);
+    });
 
     els.itemPriceTbody.querySelectorAll('input[data-item-price]').forEach(function (input) {
       var itemKey = input.dataset.itemPrice;
@@ -337,16 +455,26 @@
       });
     });
 
+    els.btnMaterialToggle.addEventListener('click', function () {
+      setMaterialDropdownOpen(els.materialGroup.hidden);
+    });
+
     els.materialButtons.forEach(function (btn) {
       btn.addEventListener('click', function () {
         state.material = btn.dataset.material;
         state.unitPriceOverride = null;
+        els.selectedMaterialLabel.textContent = state.material;
         els.materialButtons.forEach(function (b) {
           b.classList.toggle('is-active', b === btn);
         });
+        setMaterialDropdownOpen(false);
         syncUnitPriceInput();
         updateCalculation();
       });
+    });
+
+    els.btnPlatePresetToggle.addEventListener('click', function () {
+      setPlatePresetOpen(els.platePresetGrid.hidden);
     });
 
     els.itemButtons.forEach(function (btn) {
@@ -399,6 +527,7 @@
       state.includeCutting = false;
       els.inputQty.value = '1';
       els.inputCutting.checked = false;
+      setPlatePresetOpen(false);
       renderDimensionInputs();
       syncUnitPriceInput();
       updateCalculation();

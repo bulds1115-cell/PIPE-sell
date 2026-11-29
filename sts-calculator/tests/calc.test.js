@@ -52,25 +52,53 @@ assert.strictEqual(res.subtotal, 66660);
 assert.strictEqual(res.vatAmount, 6670);
 assert.strictEqual(res.grandTotal, 73330);
 
-// 4. 저장소 및 JSON 내보내기/가져오기 검증
+// 4. 저장소, 재질 변경 및 기존 STS304->SUS304 마이그레이션 검증
 const memStore = {
   _data: {},
   getItem(k) { return this._data[k] || null; },
   setItem(k, v) { this._data[k] = String(v); }
 };
 const defaults = Storage.loadSettings(memStore);
-assert.strictEqual(defaults.materials.STS304.density, 7.93);
-defaults.materials.STS304.basePrice = 6200;
-defaults.itemPrices.pipe.STS304 = 7100;
+assert.strictEqual(defaults.materials.SUS304.density, 7.93);
+assert.strictEqual(defaults.materials.SUS201.density, 7.80);
+assert.strictEqual(defaults.materials.STL.density, 7.85);
+assert.strictEqual(defaults.materials.STS303, undefined);
+
+defaults.materials.SUS304.basePrice = 6200;
+defaults.materials.STL.basePrice = 2400;
+defaults.itemPrices.pipe.SUS304 = 7100;
 const saved = Storage.saveSettings(defaults, memStore);
 assert(saved.updatedAt);
 
 const reloaded = Storage.loadSettings(memStore);
-assert.strictEqual(Storage.getEffectiveUnitPrice(reloaded, 'plate', 'STS304').price, 6200);
-assert.strictEqual(Storage.getEffectiveUnitPrice(reloaded, 'pipe', 'STS304').price, 7100);
+assert.strictEqual(Storage.getEffectiveUnitPrice(reloaded, 'plate', 'SUS304').price, 6200);
+assert.strictEqual(Storage.getEffectiveUnitPrice(reloaded, 'plate', 'STL').price, 2400);
+assert.strictEqual(Storage.getEffectiveUnitPrice(reloaded, 'pipe', 'SUS304').price, 7100);
+
+// 구버전(STS304/STS303) 저장 데이터 마이그레이션 검증
+const legacyNormalized = Storage.normalizeSettings({
+  version: 1,
+  materials: {
+    STS304: { basePrice: 5900, density: 7.95 },
+    STS303: { basePrice: 6500, density: 7.93 }
+  },
+  itemPrices: {
+    plate: { STS304: 6100, STS303: 6800 }
+  }
+});
+assert.strictEqual(legacyNormalized.materials.SUS304.basePrice, 5900);
+assert.strictEqual(legacyNormalized.materials.SUS304.density, 7.95);
+assert.strictEqual(legacyNormalized.materials.SUS201.density, 7.80);
+assert.strictEqual(legacyNormalized.materials.STL.density, 7.85);
+assert.strictEqual(legacyNormalized.materials.STS303, undefined);
+assert.strictEqual(legacyNormalized.itemPrices.plate.SUS304, 6100);
+
+// 판재 규격/두께 프리셋 검증
+assert.strictEqual(Calc.PLATE_SIZE_PRESETS.length, 6);
+assert.strictEqual(Calc.PLATE_THICKNESS_PRESETS.length, 8);
 
 const jsonText = Storage.exportSettingsJson(reloaded);
 const imported = Storage.parseImportedJson(jsonText);
-assert.strictEqual(imported.itemPrices.pipe.STS304, 7100);
+assert.strictEqual(imported.itemPrices.pipe.SUS304, 7100);
 
 console.log('ALL TESTS PASSED');
