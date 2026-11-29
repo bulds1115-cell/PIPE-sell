@@ -215,31 +215,31 @@ body {
   color: var(--text-muted);
 }
 
-/* Segmented & Item Buttons */
-.material-compact-group {
+/* Compact Item & Material Selectors */
+.compact-select-group {
   display: flex;
   flex-direction: column;
   gap: 8px;
 }
 
-.material-toggle-btn {
+.compact-toggle-btn {
   appearance: none;
   display: inline-flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  align-self: flex-start;
+  gap: 10px;
+  width: 100%;
   border: 1px solid var(--border);
   background: var(--bg);
   color: var(--text);
   border-radius: var(--radius);
-  padding: 6px 12px;
-  font-size: 13px;
-  min-height: 36px;
+  padding: 8px 12px;
+  font-size: 14px;
+  min-height: 42px;
   cursor: pointer;
 }
 
-.material-toggle-btn strong {
+.compact-toggle-btn strong {
   color: var(--primary);
 }
 
@@ -251,6 +251,22 @@ body {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 8px;
+}
+
+.item-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+}
+
+.surface-subrow td {
+  background: #fafbfc;
+}
+
+.subrow-indent {
+  padding-left: 12px;
+  font-size: 13px;
+  color: var(--text-muted);
 }
 
 /* Plate Presets & Thickness Chips */
@@ -339,12 +355,6 @@ body {
   border-color: var(--primary);
   background: var(--primary-bg);
   color: var(--primary);
-}
-
-.item-grid {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 8px;
 }
 
 .seg-btn,
@@ -669,5 +679,9 @@ body {
 
   .plate-preset-grid {
     grid-template-columns: repeat(3, 1fr);
+  }
+
+  .item-grid {
+    grid-template-columns: repeat(4, 1fr);
   }
 }

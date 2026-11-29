@@ -33,8 +33,16 @@
         <div class="calc-layout">
           <!-- 입력 영역 -->
           <div class="card input-card">
-            <div class="form-group material-compact-group">
-              <button type="button" class="material-toggle-btn" id="btn-material-toggle" aria-expanded="false">
+            <div class="form-group compact-select-group">
+              <button type="button" class="compact-toggle-btn" id="btn-item-toggle" aria-expanded="false">
+                <span>품목: <strong id="selected-item-label">판재</strong></span>
+                <span class="caret" aria-hidden="true">▾</span>
+              </button>
+              <div class="item-grid" role="radiogroup" aria-label="품목 선택" id="item-group" hidden></div>
+            </div>
+
+            <div class="form-group compact-select-group">
+              <button type="button" class="compact-toggle-btn" id="btn-material-toggle" aria-expanded="false">
                 <span>재질: <strong id="selected-material-label">SUS304</strong></span>
                 <span class="caret" aria-hidden="true">▾</span>
               </button>
@@ -45,15 +53,12 @@
               </div>
             </div>
 
-            <div class="form-group">
-              <span class="field-label">품목</span>
-              <div class="item-grid" role="radiogroup" aria-label="품목 선택" id="item-group">
-                <button type="button" class="item-btn is-active" data-item="plate">판재</button>
-                <button type="button" class="item-btn" data-item="round">환봉</button>
-                <button type="button" class="item-btn" data-item="square">사각봉</button>
-                <button type="button" class="item-btn" data-item="flat">평철(플랫바)</button>
-                <button type="button" class="item-btn" data-item="pipe">파이프</button>
-                <button type="button" class="item-btn" data-item="angle">앵글</button>
+            <div class="form-group" id="surface-section" hidden>
+              <span class="field-label">표면</span>
+              <div class="segmented" role="radiogroup" aria-label="표면 선택" id="surface-group">
+                <button type="button" class="seg-btn is-active" data-surface="2B">2B</button>
+                <button type="button" class="seg-btn" data-surface="HL">HL</button>
+                <button type="button" class="seg-btn" data-surface="PL">PL</button>
               </div>
             </div>
 
@@ -166,35 +171,40 @@
         </div>
 
         <form id="settings-form" class="settings-grid">
-          <!-- 재질별 기본 단가 & 비중 -->
-          <div class="card">
-            <h3 class="card-title">재질별 기본 단가 및 비중</h3>
-            <div class="table-wrap">
-              <table class="data-table">
-                <thead>
-                  <tr>
-                    <th>재질</th>
-                    <th>기본 kg당 단가 (원)</th>
-                    <th>비중 (g/cm³)</th>
-                  </tr>
-                </thead>
-                <tbody id="material-settings-tbody"></tbody>
-              </table>
+          <div class="card card-full">
+            <span class="field-label">설정할 재질 선택</span>
+            <div class="segmented" role="radiogroup" aria-label="설정 재질 선택" id="settings-material-group">
+              <button type="button" class="seg-btn is-active" data-settings-mat="SUS304">SUS304</button>
+              <button type="button" class="seg-btn" data-settings-mat="SUS201">SUS201</button>
+              <button type="button" class="seg-btn" data-settings-mat="STL">STL</button>
             </div>
           </div>
 
-          <!-- 품목별 단가 지정 -->
+          <!-- 선택 재질 기본 단가 & 비중 -->
           <div class="card">
-            <h3 class="card-title">품목별 kg당 단가 (선택 입력)</h3>
-            <p class="card-desc">비워두면 위의 재질 기본단가가 자동 적용됩니다.</p>
+            <h3 class="card-title"><span id="settings-mat-title">SUS304</span> 기본 단가 및 비중</h3>
+            <div class="form-row-2">
+              <div class="form-group">
+                <label class="field-label" for="set-mat-base-price">재질 기본단가 (원/kg)</label>
+                <input type="number" id="set-mat-base-price" class="text-input" min="0" step="10" inputmode="numeric" />
+              </div>
+              <div class="form-group">
+                <label class="field-label" for="set-mat-density">비중 (g/cm³)</label>
+                <input type="number" id="set-mat-density" class="text-input" min="0.1" step="0.01" inputmode="decimal" />
+              </div>
+            </div>
+          </div>
+
+          <!-- 품목 및 표면별 단가 지정 -->
+          <div class="card">
+            <h3 class="card-title">품목 · 표면별 단가 (선택 입력)</h3>
+            <p class="card-desc">우선순위: 품목+표면 단가 → 품목 단가 → 재질 기본단가 (비우면 하위 순위 적용)</p>
             <div class="table-wrap">
               <table class="data-table">
                 <thead>
                   <tr>
-                    <th>품목</th>
-                    <th>SUS304 (원/kg)</th>
-                    <th>SUS201 (원/kg)</th>
-                    <th>STL (원/kg)</th>
+                    <th>품목 / 표면</th>
+                    <th>단가 (원/kg)</th>
                   </tr>
                 </thead>
                 <tbody id="item-price-tbody"></tbody>

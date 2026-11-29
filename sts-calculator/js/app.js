@@ -4,16 +4,21 @@
   var Calc = window.STSCalc;
   var Storage = window.STSStorage;
 
+  var initialSettings = Storage.loadSettings();
+
   var state = {
     activeTab: 'calculator',
     material: 'SUS304',
     itemType: 'plate',
+    surface: '2B',
     dims: {},
     quantity: 1,
     unitPriceOverride: null,
     includeCutting: false,
     includeVat: false,
-    settings: Storage.loadSettings()
+    settings: initialSettings,
+    settingsMaterial: 'SUS304',
+    settingsDraft: Storage.normalizeSettings(initialSettings)
   };
 
   var els = {};
@@ -22,11 +27,18 @@
     els.navButtons = document.querySelectorAll('.nav-btn');
     els.tabPanels = document.querySelectorAll('.tab-panel');
 
+    els.btnItemToggle = document.getElementById('btn-item-toggle');
+    els.selectedItemLabel = document.getElementById('selected-item-label');
+    els.itemGroup = document.getElementById('item-group');
+
     els.btnMaterialToggle = document.getElementById('btn-material-toggle');
     els.selectedMaterialLabel = document.getElementById('selected-material-label');
     els.materialGroup = document.getElementById('material-group');
     els.materialButtons = document.querySelectorAll('#material-group .seg-btn');
-    els.itemButtons = document.querySelectorAll('#item-group .item-btn');
+
+    els.surfaceSection = document.getElementById('surface-section');
+    els.surfaceButtons = document.querySelectorAll('#surface-group .seg-btn');
+
     els.formulaHint = document.getElementById('formula-hint');
     els.platePresetArea = document.getElementById('plate-preset-area');
     els.btnPlatePresetToggle = document.getElementById('btn-plate-preset-toggle');
@@ -52,7 +64,10 @@
 
     els.settingsUpdatedAt = document.getElementById('settings-updated-at');
     els.settingsForm = document.getElementById('settings-form');
-    els.materialSettingsTbody = document.getElementById('material-settings-tbody');
+    els.settingsMatButtons = document.querySelectorAll('#settings-material-group .seg-btn');
+    els.settingsMatTitle = document.getElementById('settings-mat-title');
+    els.setMatBasePrice = document.getElementById('set-mat-base-price');
+    els.setMatDensity = document.getElementById('set-mat-density');
     els.itemPriceTbody = document.getElementById('item-price-tbody');
     els.cuttingTableTbody = document.getElementById('cutting-table-tbody');
     els.btnResetDefaults = document.getElementById('btn-reset-defaults');
@@ -100,14 +115,84 @@
     });
   }
 
+  function setItemDropdownOpen(isOpen) {
+    els.itemGroup.hidden = !isOpen;
+    els.btnItemToggle.setAttribute('aria-expanded', String(isOpen));
+    if (isOpen) {
+      setMaterialDropdownOpen(false);
+    }
+  }
+
   function setMaterialDropdownOpen(isOpen) {
     els.materialGroup.hidden = !isOpen;
     els.btnMaterialToggle.setAttribute('aria-expanded', String(isOpen));
+    if (isOpen) {
+      setItemDropdownOpen(false);
+    }
   }
 
   function setPlatePresetOpen(isOpen) {
     els.platePresetGrid.hidden = !isOpen;
     els.btnPlatePresetToggle.setAttribute('aria-expanded', String(isOpen));
+  }
+
+  function syncMaterialUI() {
+    els.selectedMaterialLabel.textContent = state.material;
+    els.materialButtons.forEach(function (btn) {
+      btn.classList.toggle('is-active', btn.dataset.material === state.material);
+    });
+  }
+
+  function syncSurfaceUI() {
+    var itemDef = Calc.ITEMS[state.itemType];
+    els.surfaceSection.hidden = !itemDef.hasSurface;
+    els.surfaceButtons.forEach(function (btn) {
+      btn.classList.toggle('is-active', btn.dataset.surface === state.surface);
+    });
+  }
+
+  function renderItemButtons() {
+    els.itemGroup.innerHTML = '';
+    Calc.ITEM_ORDER.forEach(function (itemKey) {
+      var itemDef = Calc.ITEMS[itemKey];
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'item-btn' + (state.itemType === itemKey ? ' is-active' : '');
+      btn.dataset.item = itemKey;
+      btn.textContent = itemDef.label;
+
+      btn.addEventListener('click', function () {
+        selectItem(itemKey);
+      });
+
+      els.itemGroup.appendChild(btn);
+    });
+  }
+
+  function selectItem(itemKey) {
+    var itemDef = Calc.ITEMS[itemKey];
+    state.itemType = itemKey;
+    state.unitPriceOverride = null;
+    state.dims = {};
+    if (itemDef.defaultLength) {
+      state.dims.length = String(itemDef.defaultLength);
+    }
+    if (itemDef.defaultMaterial) {
+      state.material = itemDef.defaultMaterial;
+      syncMaterialUI();
+    }
+
+    els.selectedItemLabel.textContent = itemDef.label;
+    els.itemGroup.querySelectorAll('.item-btn').forEach(function (btn) {
+      btn.classList.toggle('is-active', btn.dataset.item === itemKey);
+    });
+
+    setItemDropdownOpen(false);
+    syncSurfaceUI();
+    renderDimensionInputs();
+    syncUnitPriceInput();
+    syncCuttingRuleNote();
+    updateCalculation();
   }
 
   function renderPlatePresets() {
@@ -238,11 +323,17 @@
     renderPlatePresets();
   }
 
+  function getActiveSurface() {
+    return Calc.ITEMS[state.itemType].hasSurface ? state.surface : null;
+  }
+
   function syncUnitPriceInput() {
+    var activeSurface = getActiveSurface();
     var resolved = Storage.getEffectiveUnitPrice(
       state.settings,
       state.itemType,
-      state.material
+      state.material,
+      activeSurface
     );
     var isOverridden = state.unitPriceOverride !== null;
     var activePrice = isOverridden ? state.unitPriceOverride : resolved.price;
@@ -252,8 +343,11 @@
 
     if (isOverridden) {
       els.unitPriceNote.textContent = '임시 수정됨 (기본: ' + formatWon(resolved.price) + '/kg)';
-    } else if (resolved.isItemOverride) {
-      els.unitPriceNote.textContent = '품목별 지정 단가 적용';
+    } else if (resolved.source === 'surface') {
+      els.unitPriceNote.textContent =
+        Calc.ITEMS[state.itemType].label + ' ' + activeSurface + ' 단가 적용';
+    } else if (resolved.source === 'item') {
+      els.unitPriceNote.textContent = Calc.ITEMS[state.itemType].label + ' 품목 단가 적용';
     } else {
       els.unitPriceNote.textContent = state.material + ' 기본 단가 적용';
     }
@@ -281,7 +375,8 @@
     var resolved = Storage.getEffectiveUnitPrice(
       state.settings,
       state.itemType,
-      state.material
+      state.material,
+      getActiveSurface()
     );
     var unitPrice =
       state.unitPriceOverride !== null ? state.unitPriceOverride : resolved.price;
@@ -312,44 +407,72 @@
     }
   }
 
-  function renderSettingsForm() {
-    var s = state.settings;
-    els.settingsUpdatedAt.textContent = formatDateTime(s.updatedAt);
+  function renderSettingsMaterialFields() {
+    var matKey = state.settingsMaterial;
+    var draft = state.settingsDraft;
+    var mat = draft.materials[matKey];
 
-    els.materialSettingsTbody.innerHTML = '';
-    Calc.MATERIAL_ORDER.forEach(function (matKey) {
-      var mat = s.materials[matKey];
-      var tr = document.createElement('tr');
-      tr.innerHTML =
-        '<td><strong>' + matKey + '</strong></td>' +
-        '<td><input type="number" class="text-input" data-mat-setting="' + matKey + '" data-mat-field="basePrice" min="0" step="10" inputmode="numeric" value="' + mat.basePrice + '" /></td>' +
-        '<td><input type="number" class="text-input" data-mat-setting="' + matKey + '" data-mat-field="density" min="0.1" step="0.01" inputmode="decimal" value="' + mat.density + '" /></td>';
-      els.materialSettingsTbody.appendChild(tr);
+    els.settingsMatTitle.textContent = matKey;
+    els.settingsMatButtons.forEach(function (btn) {
+      btn.classList.toggle('is-active', btn.dataset.settingsMat === matKey);
     });
+
+    els.setMatBasePrice.value = mat.basePrice;
+    els.setMatDensity.value = mat.density;
 
     els.itemPriceTbody.innerHTML = '';
     Calc.ITEM_ORDER.forEach(function (itemKey) {
       var itemDef = Calc.ITEMS[itemKey];
-      var prices = s.itemPrices[itemKey] || {};
+      var itemVal = draft.itemPrices[itemKey] && draft.itemPrices[itemKey][matKey];
+
       var tr = document.createElement('tr');
-
-      var cells = '<td>' + itemDef.label + '</td>';
-      Calc.MATERIAL_ORDER.forEach(function (matKey) {
-        var val = prices[matKey];
-        cells +=
-          '<td><input type="number" class="text-input" data-item-price="' + itemKey + '" data-mat="' + matKey + '" min="0" step="10" inputmode="numeric" placeholder="기본단가" value="' +
-          (val !== null && val !== undefined ? val : '') +
-          '" /></td>';
+      tr.innerHTML =
+        '<td>' + itemDef.label + (itemDef.hasSurface ? ' <span class="muted">(공통)</span>' : '') + '</td>' +
+        '<td><input type="number" class="text-input" data-item-price="' + itemKey + '" min="0" step="10" inputmode="numeric" placeholder="재질 기본단가" value="' +
+        (itemVal !== null && itemVal !== undefined ? itemVal : '') +
+        '" /></td>';
+      var itemInput = tr.querySelector('input');
+      itemInput.addEventListener('input', function (e) {
+        var val = e.target.value.trim();
+        draft.itemPrices[itemKey][matKey] = val === '' ? null : Number(val);
       });
-
-      tr.innerHTML = cells;
       els.itemPriceTbody.appendChild(tr);
+
+      if (itemDef.hasSurface) {
+        Calc.SURFACES.forEach(function (surf) {
+          var surfVal =
+            draft.surfacePrices[itemKey] &&
+            draft.surfacePrices[itemKey][surf] &&
+            draft.surfacePrices[itemKey][surf][matKey];
+          var surfTr = document.createElement('tr');
+          surfTr.className = 'surface-subrow';
+          surfTr.innerHTML =
+            '<td><span class="subrow-indent">└ ' + itemDef.label + ' (' + surf + ')</span></td>' +
+            '<td><input type="number" class="text-input" data-surface-price="' + itemKey + '" data-surface="' + surf + '" min="0" step="10" inputmode="numeric" placeholder="품목/기본단가" value="' +
+            (surfVal !== null && surfVal !== undefined ? surfVal : '') +
+            '" /></td>';
+          var surfInput = surfTr.querySelector('input');
+          surfInput.addEventListener('input', function (e) {
+            var val = e.target.value.trim();
+            draft.surfacePrices[itemKey][surf][matKey] = val === '' ? null : Number(val);
+          });
+          els.itemPriceTbody.appendChild(surfTr);
+        });
+      }
     });
+  }
+
+  function renderSettingsForm() {
+    var s = state.settings;
+    state.settingsDraft = Storage.normalizeSettings(s);
+    els.settingsUpdatedAt.textContent = formatDateTime(s.updatedAt);
+
+    renderSettingsMaterialFields();
 
     els.cuttingTableTbody.innerHTML = '';
     Calc.ITEM_ORDER.forEach(function (itemKey) {
       var itemDef = Calc.ITEMS[itemKey];
-      var rule = s.cuttingRules[itemKey];
+      var rule = state.settingsDraft.cuttingRules[itemKey];
       var tr = document.createElement('tr');
 
       tr.innerHTML =
@@ -357,6 +480,12 @@
         '<td><input type="number" class="text-input" data-cut-item="' + itemKey + '" data-cut-field="baseFee" min="0" step="100" inputmode="numeric" value="' + rule.baseFee + '" /></td>' +
         '<td><input type="number" class="text-input" data-cut-item="' + itemKey + '" data-cut-field="thresholdMm" min="0" step="1" inputmode="decimal" value="' + rule.thresholdMm + '" /></td>' +
         '<td><input type="number" class="text-input" data-cut-item="' + itemKey + '" data-cut-field="perMmFee" min="0" step="10" inputmode="numeric" value="' + rule.perMmFee + '" /></td>';
+
+      tr.querySelectorAll('input').forEach(function (input) {
+        input.addEventListener('input', function (e) {
+          state.settingsDraft.cuttingRules[itemKey][e.target.dataset.cutField] = Number(e.target.value);
+        });
+      });
 
       els.cuttingTableTbody.appendChild(tr);
     });
@@ -374,29 +503,7 @@
 
   function handleSettingsSubmit(e) {
     e.preventDefault();
-
-    var next = Storage.createDefaultSettings();
-
-    els.materialSettingsTbody.querySelectorAll('input[data-mat-setting]').forEach(function (input) {
-      var matKey = input.dataset.matSetting;
-      var field = input.dataset.matField;
-      next.materials[matKey][field] = Number(input.value);
-    });
-
-    els.itemPriceTbody.querySelectorAll('input[data-item-price]').forEach(function (input) {
-      var itemKey = input.dataset.itemPrice;
-      var mat = input.dataset.mat;
-      var val = input.value.trim();
-      next.itemPrices[itemKey][mat] = val === '' ? null : Number(val);
-    });
-
-    els.cuttingTableTbody.querySelectorAll('input[data-cut-item]').forEach(function (input) {
-      var itemKey = input.dataset.cutItem;
-      var field = input.dataset.cutField;
-      next.cuttingRules[itemKey][field] = Number(input.value);
-    });
-
-    state.settings = Storage.saveSettings(next);
+    state.settings = Storage.saveSettings(state.settingsDraft);
     renderSettingsForm();
     syncUnitPriceInput();
     syncCuttingRuleNote();
@@ -455,6 +562,10 @@
       });
     });
 
+    els.btnItemToggle.addEventListener('click', function () {
+      setItemDropdownOpen(els.itemGroup.hidden);
+    });
+
     els.btnMaterialToggle.addEventListener('click', function () {
       setMaterialDropdownOpen(els.materialGroup.hidden);
     });
@@ -463,11 +574,18 @@
       btn.addEventListener('click', function () {
         state.material = btn.dataset.material;
         state.unitPriceOverride = null;
-        els.selectedMaterialLabel.textContent = state.material;
-        els.materialButtons.forEach(function (b) {
-          b.classList.toggle('is-active', b === btn);
-        });
+        syncMaterialUI();
         setMaterialDropdownOpen(false);
+        syncUnitPriceInput();
+        updateCalculation();
+      });
+    });
+
+    els.surfaceButtons.forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        state.surface = btn.dataset.surface;
+        state.unitPriceOverride = null;
+        syncSurfaceUI();
         syncUnitPriceInput();
         updateCalculation();
       });
@@ -475,20 +593,6 @@
 
     els.btnPlatePresetToggle.addEventListener('click', function () {
       setPlatePresetOpen(els.platePresetGrid.hidden);
-    });
-
-    els.itemButtons.forEach(function (btn) {
-      btn.addEventListener('click', function () {
-        state.itemType = btn.dataset.item;
-        state.unitPriceOverride = null;
-        els.itemButtons.forEach(function (b) {
-          b.classList.toggle('is-active', b === btn);
-        });
-        renderDimensionInputs();
-        syncUnitPriceInput();
-        syncCuttingRuleNote();
-        updateCalculation();
-      });
     });
 
     els.inputQty.addEventListener('input', function (e) {
@@ -521,7 +625,11 @@
     });
 
     els.btnResetCalc.addEventListener('click', function () {
+      var itemDef = Calc.ITEMS[state.itemType];
       state.dims = {};
+      if (itemDef.defaultLength) {
+        state.dims.length = String(itemDef.defaultLength);
+      }
       state.quantity = 1;
       state.unitPriceOverride = null;
       state.includeCutting = false;
@@ -531,6 +639,21 @@
       renderDimensionInputs();
       syncUnitPriceInput();
       updateCalculation();
+    });
+
+    els.settingsMatButtons.forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        state.settingsMaterial = btn.dataset.settingsMat;
+        renderSettingsMaterialFields();
+      });
+    });
+
+    els.setMatBasePrice.addEventListener('input', function (e) {
+      state.settingsDraft.materials[state.settingsMaterial].basePrice = Number(e.target.value);
+    });
+
+    els.setMatDensity.addEventListener('input', function (e) {
+      state.settingsDraft.materials[state.settingsMaterial].density = Number(e.target.value);
     });
 
     els.settingsForm.addEventListener('submit', handleSettingsSubmit);
@@ -554,7 +677,10 @@
 
   function init() {
     cacheElements();
+    renderItemButtons();
     bindEvents();
+    syncMaterialUI();
+    syncSurfaceUI();
     renderDimensionInputs();
     syncUnitPriceInput();
     syncCuttingRuleNote();

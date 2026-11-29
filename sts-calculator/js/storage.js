@@ -3,10 +3,16 @@
 
   var STORAGE_KEY = 'sts_calculator_settings_v1';
   var MATERIAL_KEYS = ['SUS304', 'SUS201', 'STL'];
+  var SURFACE_KEYS = ['2B', 'HL', 'PL'];
+  var SURFACE_ITEMS = ['round_pipe', 'square_pipe'];
+
+  function emptyMaterialPriceMap() {
+    return { SUS304: null, SUS201: null, STL: null };
+  }
 
   function createDefaultSettings() {
     return {
-      version: 2,
+      version: 3,
       updatedAt: null,
       materials: {
         SUS304: { basePrice: 5500, density: 7.93 },
@@ -14,20 +20,36 @@
         STL: { basePrice: 2000, density: 7.85 }
       },
       itemPrices: {
-        plate: { SUS304: null, SUS201: null, STL: null },
-        round: { SUS304: null, SUS201: null, STL: null },
-        square: { SUS304: null, SUS201: null, STL: null },
-        flat: { SUS304: null, SUS201: null, STL: null },
-        pipe: { SUS304: null, SUS201: null, STL: null },
-        angle: { SUS304: null, SUS201: null, STL: null }
+        plate: emptyMaterialPriceMap(),
+        round_pipe: emptyMaterialPriceMap(),
+        square_pipe: emptyMaterialPriceMap(),
+        round: emptyMaterialPriceMap(),
+        angle: emptyMaterialPriceMap(),
+        flat: emptyMaterialPriceMap(),
+        square: emptyMaterialPriceMap(),
+        steel_pipe: emptyMaterialPriceMap()
+      },
+      surfacePrices: {
+        round_pipe: {
+          '2B': emptyMaterialPriceMap(),
+          HL: emptyMaterialPriceMap(),
+          PL: emptyMaterialPriceMap()
+        },
+        square_pipe: {
+          '2B': emptyMaterialPriceMap(),
+          HL: emptyMaterialPriceMap(),
+          PL: emptyMaterialPriceMap()
+        }
       },
       cuttingRules: {
         plate: { baseFee: 2000, thresholdMm: 10, perMmFee: 300 },
+        round_pipe: { baseFee: 1500, thresholdMm: 30, perMmFee: 100 },
+        square_pipe: { baseFee: 1500, thresholdMm: 30, perMmFee: 100 },
         round: { baseFee: 1000, thresholdMm: 20, perMmFee: 150 },
-        square: { baseFee: 1200, thresholdMm: 20, perMmFee: 150 },
+        angle: { baseFee: 1500, thresholdMm: 30, perMmFee: 100 },
         flat: { baseFee: 1000, thresholdMm: 10, perMmFee: 150 },
-        pipe: { baseFee: 1500, thresholdMm: 30, perMmFee: 100 },
-        angle: { baseFee: 1500, thresholdMm: 30, perMmFee: 100 }
+        square: { baseFee: 1200, thresholdMm: 20, perMmFee: 150 },
+        steel_pipe: { baseFee: 1500, thresholdMm: 30, perMmFee: 100 }
       }
     };
   }
@@ -78,6 +100,9 @@
 
     Object.keys(defaults.itemPrices).forEach(function (itemKey) {
       var srcItem = raw.itemPrices && raw.itemPrices[itemKey];
+      if (!srcItem && itemKey === 'round_pipe' && raw.itemPrices && raw.itemPrices.pipe) {
+        srcItem = raw.itemPrices.pipe;
+      }
       if (srcItem && typeof srcItem === 'object') {
         MATERIAL_KEYS.forEach(function (mat) {
           var val = srcItem[mat];
@@ -89,8 +114,25 @@
       }
     });
 
+    SURFACE_ITEMS.forEach(function (itemKey) {
+      var srcSurfItem = raw.surfacePrices && raw.surfacePrices[itemKey];
+      if (srcSurfItem && typeof srcSurfItem === 'object') {
+        SURFACE_KEYS.forEach(function (surf) {
+          var srcSurf = srcSurfItem[surf];
+          if (srcSurf && typeof srcSurf === 'object') {
+            MATERIAL_KEYS.forEach(function (mat) {
+              next.surfacePrices[itemKey][surf][mat] = sanitizeNullablePrice(srcSurf[mat]);
+            });
+          }
+        });
+      }
+    });
+
     Object.keys(defaults.cuttingRules).forEach(function (itemKey) {
       var srcRule = raw.cuttingRules && raw.cuttingRules[itemKey];
+      if (!srcRule && itemKey === 'round_pipe' && raw.cuttingRules && raw.cuttingRules.pipe) {
+        srcRule = raw.cuttingRules.pipe;
+      }
       if (srcRule && typeof srcRule === 'object') {
         next.cuttingRules[itemKey].baseFee = sanitizeNonNegative(
           srcRule.baseFee,
@@ -142,17 +184,30 @@
   }
 
   /**
-   * 현재 재질/품목에 적용될 단가 조회 (품목별 단가 우선, 없으면 재질 기본단가)
+   * 단가 적용 우선순위: 품목+표면 단가 -> 품목 단가 -> 재질 기본단가
    */
-  function getEffectiveUnitPrice(settings, itemType, material) {
+  function getEffectiveUnitPrice(settings, itemType, material, surface) {
+    if (
+      surface &&
+      settings.surfacePrices &&
+      settings.surfacePrices[itemType] &&
+      settings.surfacePrices[itemType][surface]
+    ) {
+      var surfVal = settings.surfacePrices[itemType][surface][material];
+      if (surfVal !== null && surfVal !== undefined) {
+        return { price: surfVal, source: 'surface' };
+      }
+    }
+
     var itemEntry = settings.itemPrices && settings.itemPrices[itemType];
     if (itemEntry && itemEntry[material] !== null && itemEntry[material] !== undefined) {
-      return { price: itemEntry[material], isItemOverride: true };
+      return { price: itemEntry[material], source: 'item' };
     }
+
     var matEntry = settings.materials && settings.materials[material];
     return {
       price: matEntry ? matEntry.basePrice : 0,
-      isItemOverride: false
+      source: 'material'
     };
   }
 

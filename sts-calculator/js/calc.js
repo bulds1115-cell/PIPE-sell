@@ -9,6 +9,9 @@
 
   var MATERIAL_ORDER = ['SUS304', 'SUS201', 'STL'];
 
+  var SURFACES = ['2B', 'HL', 'PL'];
+  var SURFACE_ITEMS = ['round_pipe', 'square_pipe'];
+
   var PLATE_SIZE_PRESETS = [
     { id: '3x6', label: '3×6', width: 914, length: 1829 },
     { id: '4x8', label: '4×8', width: 1219, length: 2438 },
@@ -27,10 +30,44 @@
       formulaText: '두께 × 폭 × 길이',
       repDimKey: 'thickness',
       repDimLabel: '두께',
+      defaultLength: null,
+      hasSurface: false,
+      defaultMaterial: null,
       fields: [
         { key: 'thickness', label: '두께 (mm)', placeholder: '예: 3' },
         { key: 'width', label: '폭 (mm)', placeholder: '예: 1219' },
         { key: 'length', label: '길이 (mm)', placeholder: '예: 2438' }
+      ]
+    },
+    round_pipe: {
+      id: 'round_pipe',
+      label: '원형파이프',
+      formulaText: '3.1416 × (외경 − 두께) × 두께 × 길이',
+      repDimKey: 'outerDiameter',
+      repDimLabel: '외경',
+      defaultLength: 6000,
+      hasSurface: true,
+      defaultMaterial: null,
+      fields: [
+        { key: 'outerDiameter', label: '외경 (mm)', placeholder: '예: 50.8' },
+        { key: 'thickness', label: '두께 (mm)', placeholder: '예: 2' },
+        { key: 'length', label: '길이 (mm)', placeholder: '6000' }
+      ]
+    },
+    square_pipe: {
+      id: 'square_pipe',
+      label: '사각파이프',
+      formulaText: '2 × (가로 + 세로 − 2×두께) × 두께 × 길이',
+      repDimKey: 'width',
+      repDimLabel: '가로',
+      defaultLength: 6000,
+      hasSurface: true,
+      defaultMaterial: null,
+      fields: [
+        { key: 'width', label: '가로 (mm)', placeholder: '예: 50' },
+        { key: 'height', label: '세로 (mm)', placeholder: '예: 50' },
+        { key: 'thickness', label: '두께 (mm)', placeholder: '예: 2' },
+        { key: 'length', label: '길이 (mm)', placeholder: '6000' }
       ]
     },
     round: {
@@ -39,44 +76,12 @@
       formulaText: '0.7854 × 직경² × 길이',
       repDimKey: 'diameter',
       repDimLabel: '직경',
+      defaultLength: 4000,
+      hasSurface: false,
+      defaultMaterial: null,
       fields: [
         { key: 'diameter', label: '직경 (mm)', placeholder: '예: 20' },
-        { key: 'length', label: '길이 (mm)', placeholder: '예: 1000' }
-      ]
-    },
-    square: {
-      id: 'square',
-      label: '사각봉',
-      formulaText: '변 × 변 × 길이',
-      repDimKey: 'side',
-      repDimLabel: '변',
-      fields: [
-        { key: 'side', label: '변 (mm)', placeholder: '예: 25' },
-        { key: 'length', label: '길이 (mm)', placeholder: '예: 1000' }
-      ]
-    },
-    flat: {
-      id: 'flat',
-      label: '평철(플랫바)',
-      formulaText: '두께 × 폭 × 길이',
-      repDimKey: 'thickness',
-      repDimLabel: '두께',
-      fields: [
-        { key: 'thickness', label: '두께 (mm)', placeholder: '예: 6' },
-        { key: 'width', label: '폭 (mm)', placeholder: '예: 50' },
-        { key: 'length', label: '길이 (mm)', placeholder: '예: 1000' }
-      ]
-    },
-    pipe: {
-      id: 'pipe',
-      label: '파이프',
-      formulaText: '3.1416 × (외경 − 두께) × 두께 × 길이',
-      repDimKey: 'outerDiameter',
-      repDimLabel: '외경',
-      fields: [
-        { key: 'outerDiameter', label: '외경 (mm)', placeholder: '예: 50.8' },
-        { key: 'thickness', label: '두께 (mm)', placeholder: '예: 2' },
-        { key: 'length', label: '길이 (mm)', placeholder: '예: 1000' }
+        { key: 'length', label: '길이 (mm)', placeholder: '4000' }
       ]
     },
     angle: {
@@ -85,16 +90,72 @@
       formulaText: '(A변 + B변 − 두께) × 두께 × 길이',
       repDimKey: 'legA',
       repDimLabel: 'A변',
+      defaultLength: 4000,
+      hasSurface: false,
+      defaultMaterial: null,
       fields: [
         { key: 'legA', label: 'A변 (mm)', placeholder: '예: 40' },
         { key: 'legB', label: 'B변 (mm)', placeholder: '예: 40' },
         { key: 'thickness', label: '두께 (mm)', placeholder: '예: 4' },
-        { key: 'length', label: '길이 (mm)', placeholder: '예: 1000' }
+        { key: 'length', label: '길이 (mm)', placeholder: '4000' }
+      ]
+    },
+    flat: {
+      id: 'flat',
+      label: '평철',
+      formulaText: '두께 × 폭 × 길이',
+      repDimKey: 'thickness',
+      repDimLabel: '두께',
+      defaultLength: 4000,
+      hasSurface: false,
+      defaultMaterial: null,
+      fields: [
+        { key: 'thickness', label: '두께 (mm)', placeholder: '예: 6' },
+        { key: 'width', label: '폭 (mm)', placeholder: '예: 50' },
+        { key: 'length', label: '길이 (mm)', placeholder: '4000' }
+      ]
+    },
+    square: {
+      id: 'square',
+      label: '사각봉',
+      formulaText: '변 × 변 × 길이',
+      repDimKey: 'side',
+      repDimLabel: '변',
+      defaultLength: 4000,
+      hasSurface: false,
+      defaultMaterial: null,
+      fields: [
+        { key: 'side', label: '변 (mm)', placeholder: '예: 25' },
+        { key: 'length', label: '길이 (mm)', placeholder: '4000' }
+      ]
+    },
+    steel_pipe: {
+      id: 'steel_pipe',
+      label: '철파이프',
+      formulaText: '3.1416 × (외경 − 두께) × 두께 × 길이',
+      repDimKey: 'outerDiameter',
+      repDimLabel: '외경',
+      defaultLength: 6000,
+      hasSurface: false,
+      defaultMaterial: 'STL',
+      fields: [
+        { key: 'outerDiameter', label: '외경 (mm)', placeholder: '예: 48.6' },
+        { key: 'thickness', label: '두께 (mm)', placeholder: '예: 2.3' },
+        { key: 'length', label: '길이 (mm)', placeholder: '6000' }
       ]
     }
   };
 
-  var ITEM_ORDER = ['plate', 'round', 'square', 'flat', 'pipe', 'angle'];
+  var ITEM_ORDER = [
+    'plate',
+    'round_pipe',
+    'square_pipe',
+    'round',
+    'angle',
+    'flat',
+    'square',
+    'steel_pipe'
+  ];
 
   function toPositiveNumber(value) {
     var num = Number(value);
@@ -143,7 +204,8 @@
         var sl = toPositiveNumber(dims.length);
         return s && sl ? s * s * sl : 0;
       }
-      case 'pipe': {
+      case 'round_pipe':
+      case 'steel_pipe': {
         var od = toPositiveNumber(dims.outerDiameter);
         var pt = toPositiveNumber(dims.thickness);
         var pl = toPositiveNumber(dims.length);
@@ -151,6 +213,16 @@
           return 0;
         }
         return 3.1416 * (od - pt) * pt * pl;
+      }
+      case 'square_pipe': {
+        var sw = toPositiveNumber(dims.width);
+        var sh = toPositiveNumber(dims.height);
+        var st = toPositiveNumber(dims.thickness);
+        var spl = toPositiveNumber(dims.length);
+        if (!sw || !sh || !st || !spl || sw + sh <= 2 * st) {
+          return 0;
+        }
+        return 2 * (sw + sh - 2 * st) * st * spl;
       }
       case 'angle': {
         var a = toPositiveNumber(dims.legA);
@@ -243,6 +315,8 @@
   var api = {
     MATERIALS: MATERIALS,
     MATERIAL_ORDER: MATERIAL_ORDER,
+    SURFACES: SURFACES,
+    SURFACE_ITEMS: SURFACE_ITEMS,
     PLATE_SIZE_PRESETS: PLATE_SIZE_PRESETS,
     PLATE_THICKNESS_PRESETS: PLATE_THICKNESS_PRESETS,
     ITEMS: ITEMS,
